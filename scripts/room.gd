@@ -539,11 +539,20 @@ func _mouse_cell() -> Vector2i:
 func _select(f: Dictionary) -> void:
 	selected = f
 	sfx_requested.emit("select")
-	var txt := "正在移动：%s，WASD 切换停靠位置，Esc 退出" % String(f["name"]).replace("\n", "")
-	if f.get("step_movement", false):
-		txt = "正在移动：书桌，WASD 四向单格平移，R 每个位置旋转一次，Esc 退出"
-	elif f["pivot"] != NO_PIVOT and not (f.get("rot_points", []) as Array).is_empty():
-		txt += "，R 旋转"
+	var txt := ""
+	if Language.is_english():
+		var furniture_name := Language.translate(String(f["name"])).replace("\n", " ")
+		txt = "Moving %s: use WASD to choose a stopping point; Esc to stop." % furniture_name
+		if f.get("step_movement", false):
+			txt = "Moving the desk: use WASD to move one tile; press R to rotate once at each position; Esc to stop."
+		elif f["pivot"] != NO_PIVOT and not (f.get("rot_points", []) as Array).is_empty():
+			txt += " Press R to rotate."
+	else:
+		txt = "正在移动：%s，WASD 切换停靠位置，Esc 退出" % String(f["name"]).replace("\n", "")
+		if f.get("step_movement", false):
+			txt = "正在移动：书桌，WASD 四向单格平移，R 每个位置旋转一次，Esc 退出"
+		elif f["pivot"] != NO_PIVOT and not (f.get("rot_points", []) as Array).is_empty():
+			txt += "，R 旋转"
 	selection_changed.emit(txt)
 
 
@@ -562,7 +571,11 @@ func _move_furniture(f: Dictionary, g: Vector2i) -> void:
 	if (g.x != 0 and not axes.contains("x")) or (g.y != 0 and not axes.contains("y")):
 		f["shake"] = 0.6
 		sfx_requested.emit("bump")
-		hint_requested.emit("这件家具只能%s推" % ("左右" if axes == "x" else "上下"))
+		var push_direction := "左右" if axes == "x" else "上下"
+		var push_hint := "这件家具只能%s推" % push_direction
+		if Language.is_english():
+			push_hint = "This furniture can only be pushed " + ("left or right." if axes == "x" else "up or down.")
+		hint_requested.emit(push_hint)
 		return
 	if f.get("step_movement", false):
 		var step_destination := _shift_cells(f["cells"], g)

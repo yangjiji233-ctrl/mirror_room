@@ -71,6 +71,9 @@ var _memory_text_active := false
 var _recollection_color_active := false
 var name_entry: LineEdit
 var name_prompt: Control
+var language_button: TextureButton
+var _language_button_hovered := false
+var _language_button_tween: Tween
 var game_exit_button: Button
 var dialogue_bg_color := Color(0.065, 0.065, 0.085, 0.92)
 var dialogue_border_color := Color("55556a")
@@ -425,6 +428,28 @@ func _build_name_prompt() -> void:
 	_add_menu_texture(name_prompt, "res://assets/ui/start_exit.png", Vector2(688.7, 428.0), Vector2(38.0, 16.7))
 	# The hands PNG reaches the bottom edge of the 16:9 game frame exactly.
 	_add_menu_texture(name_prompt, "res://assets/ui/start_hands.png", Vector2(226.7, 422.0), Vector2(826.7, 354.7))
+	var english_icon := load("res://assets/ui/language_english.png") as Texture2D
+	language_button = TextureButton.new()
+	language_button.texture_normal = english_icon
+	language_button.texture_hover = english_icon
+	language_button.texture_pressed = english_icon
+	language_button.texture_disabled = english_icon
+	language_button.ignore_texture_size = true
+	language_button.stretch_mode = TextureButton.STRETCH_SCALE
+	language_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	language_button.size = english_icon.get_size() * 0.7
+	language_button.position = Vector2(W - 38.0 - language_button.size.x, H - 38.0 - language_button.size.y + 30.0)
+	language_button.pivot_offset = language_button.size * 0.5
+	language_button.focus_mode = Control.FOCUS_NONE
+	language_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		language_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	language_button.pressed.connect(_toggle_language)
+	language_button.button_down.connect(_on_language_button_down)
+	language_button.button_up.connect(_on_language_button_up)
+	language_button.mouse_entered.connect(_on_language_button_mouse_entered)
+	language_button.mouse_exited.connect(_on_language_button_mouse_exited)
+	name_prompt.add_child(language_button)
 	name_entry = LineEdit.new()
 	name_entry.position = Vector2(582, 378)
 	name_entry.size = Vector2(168, 34)
@@ -464,6 +489,38 @@ func _build_name_prompt() -> void:
 	name_prompt.add_child(exit_button)
 	name_entry.text_submitted.connect(func(_value: String) -> void: _submit_player_name())
 
+
+func _toggle_language() -> void:
+	Language.toggle_language()
+
+
+func _animate_language_button(scale_factor: float, tint: Color) -> void:
+	if _language_button_tween != null and _language_button_tween.is_running():
+		_language_button_tween.kill()
+	_language_button_tween = create_tween()
+	_language_button_tween.set_parallel(true)
+	_language_button_tween.tween_property(language_button, "scale", Vector2.ONE * scale_factor, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_language_button_tween.tween_property(language_button, "modulate", tint, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _on_language_button_down() -> void:
+	_animate_language_button(0.9, Color(0.76, 0.76, 0.76, 1.0))
+
+
+func _on_language_button_up() -> void:
+	_animate_language_button(1.05 if _language_button_hovered else 1.0, Color.WHITE)
+
+
+func _on_language_button_mouse_entered() -> void:
+	_language_button_hovered = true
+	_animate_language_button(1.05, Color.WHITE)
+
+
+func _on_language_button_mouse_exited() -> void:
+	_language_button_hovered = false
+	_animate_language_button(1.0, Color.WHITE)
+
+
 func ask_player_name() -> String:
 	name_entry.clear()
 	startup_black_rect.visible = true
@@ -482,7 +539,7 @@ func ask_player_name() -> String:
 func _submit_player_name() -> void:
 	var value := name_entry.text.strip_edges()
 	if value.is_empty():
-		value = "他"
+		value = Language.translate("他")
 	player_name_submitted.emit(value)
 
 
@@ -692,7 +749,7 @@ func show_line(speaker: String, text: String) -> void:
 	_bubble_only_dialogue = false
 	bubble_panel.visible = false
 	bubble_tail.visible = false
-	_append_dialogue_line(speaker, text)
+	_append_dialogue_line(speaker, Language.translate(text))
 	var memory := _memory_text_active or speaker == "回忆" or speaker == "十七岁的他"
 	dlg_frame.modulate = Color("fff1d8") if memory else Color.WHITE
 
@@ -735,7 +792,7 @@ func show_self_talk(text: String, room: Node2D) -> void:
 	_bubble_only_dialogue = true
 	_bubble_shown = 0.0
 	dlg_frame.modulate = Color.WHITE
-	bubble_text.text = text
+	bubble_text.text = Language.translate(text)
 	bubble_text.visible_characters = 0
 	bubble_content.custom_minimum_size = Vector2(340, 98)
 	bubble_text.size = Vector2(340, 76)
@@ -765,7 +822,7 @@ func _append_dialogue_line(speaker: String, text: String) -> void:
 		dlg_text.add_text("\n")
 	var old_total := dlg_text.get_total_character_count()
 	var display_speaker := _display_speaker(speaker)
-	var speaker_prefix := "" if display_speaker.is_empty() else display_speaker + "： "
+	var speaker_prefix := "" if display_speaker.is_empty() else display_speaker + (": " if Language.is_english() else "： ")
 	var speaker_color: Color = Color("e8c9a0") if recollection_style else SPEAKER_COLORS.get(speaker, Color("9fc3ff"))
 	var text_color := Color("f3dcb8") if recollection_style else _dialogue_text_color(speaker)
 	if not speaker_prefix.is_empty():
@@ -792,8 +849,8 @@ func _display_speaker(speaker: String) -> String:
 	if speaker in ["旁白", "十七岁的他", "UI", "提示", "道具"]:
 		return ""
 	if speaker == "妈妈（微信）":
-		return "妈妈"
-	return speaker
+		return Language.translate("妈妈")
+	return Language.translate(speaker)
 
 
 func _dialogue_text_color(speaker: String) -> Color:
@@ -1017,7 +1074,7 @@ func _process(delta: float) -> void:
 #  标题与状态栏
 # ------------------------------------------------------------
 func flash_title(text: String) -> void:
-	title_label.text = text
+	title_label.text = Language.translate(text)
 	var tw := create_tween()
 	tw.tween_property(title_label, "modulate:a", 1.0, 0.5)
 	tw.tween_interval(1.4)
@@ -1025,7 +1082,7 @@ func flash_title(text: String) -> void:
 
 
 func set_room_title(text: String) -> void:
-	room_title.text = text
+	room_title.text = Language.translate(text)
 
 
 func set_room_backdrop(room_id: String) -> void:

@@ -105,7 +105,7 @@ func _draw() -> void:
 			draw_texture_rect(door_texture, Rect2(door_position, door_size), false)
 		else:
 			draw_rect(Rect2(r.position * cs, r.size * cs), DOOR_COLOR)
-			_text(r.get_center() * cs, "门", 13, Color.WHITE)
+			_text(r.get_center() * cs, Language.translate("门"), 13, Color.WHITE)
 
 	# 物品（只在它所属的世界里出现）
 	for it in room.items:
@@ -145,7 +145,7 @@ func _draw() -> void:
 			_draw_fallback_shadow(rr)
 			draw_rect(rr, col)
 		if item_texture == null:
-			_text(rr.get_center(), it["name"], 12, INK)
+			_text(rr.get_center(), Language.translate(String(it["name"])), 12, INK)
 	# 家具
 	for f in room.furniture:
 		_draw_furniture(f, cs, is_b)
@@ -174,7 +174,7 @@ func _draw() -> void:
 		var body := Rect2(gp + Vector2(6, 14), Vector2(cs * 2 - 12, cs * 2 - 16))
 		draw_rect(body, Color(0.55, 0.65, 0.95, 0.55))
 		draw_circle(gp + Vector2(cs, 12), 9.0, Color(0.55, 0.65, 0.95, 0.7))
-		_text(gp + Vector2(cs, cs * 2 + 10), "十七岁的他", 12, Color("4b4bb3"))
+		_text(gp + Vector2(cs, cs * 2 + 10), Language.translate("十七岁的他"), 12, Color("4b4bb3"))
 
 	var pr := Rect2(room.player_draw * cs + Vector2(2, 2), Vector2(cs * 2 - 4, cs * 2 - 4))
 	var direction_index := _player_direction_index(room.facing)
@@ -260,7 +260,7 @@ func _draw_furniture(f: Dictionary, cs: float, is_b: bool) -> void:
 		for c in f["cells"]:
 			center += Vector2(c) + Vector2(0.5, 0.5)
 		center /= float((f["cells"] as Array).size())
-		_text((center + off) * cs, f["name"], 15, INK)
+		_text((center + off) * cs, Language.translate(String(f["name"])), 15, INK)
 func _draw_furniture_texture(f: Dictionary, texture: Texture2D, cs: float, off: Vector2, modulate: Color = Color.WHITE, cast_shadow: bool = false) -> void:
 	var pivot: Vector2i = f.get("pivot", room.NO_PIVOT)
 	var rotation := int(f.get("rot", 0))

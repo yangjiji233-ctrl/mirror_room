@@ -1,5 +1,3 @@
-The game has been packaged, its logic refined, and its interactions polished.
+The project includes Chinese and English dialogue. Click the English button on the start menu to switch languages.
 
-Remaining tasks:
-Implement language switching.
-Write the English version.
+The Windows game icon uses the supplied desktop UI artwork.

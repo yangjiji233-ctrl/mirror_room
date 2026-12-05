@@ -417,7 +417,17 @@ func play_event(id: String) -> void:
 		room.input_enabled = not finishing and not ending
 	var auto_gap_pending := false
 	for line in Story.EVENTS[id]:
-		var s: String = String(line).replace("{player}", player_name)
+		var source_line: String = String(line)
+		var s: String = source_line
+		if not source_line.begins_with("@"):
+			var separator := source_line.find("|")
+			if separator == -1:
+				s = Language.translate(source_line)
+			else:
+				var speaker := source_line.substr(0, separator)
+				var line_text := Language.translate(source_line.substr(separator + 1))
+				s = speaker + "|" + line_text
+		s = s.replace("{player}", player_name)
 		if s.begins_with("@"):
 			var command_added_text: bool = await _run_command(s.substr(1).strip_edges(), auto_gap_pending)
 			if command_added_text:
