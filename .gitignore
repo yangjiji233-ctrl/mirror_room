@@ -1,0 +1,18 @@
+# Godot generated editor cache
+.godot/
+
+# Separate nested repository; Godot ignores this project folder
+/game-develop-player/
+
+# Empty editor/template folders in this project
+/export_templates/
+/feature_profiles/
+/script_templates/
+/text_editor_themes/
+
+# OS/editor temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+/PLAYER_AVATER/
