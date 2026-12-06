@@ -74,7 +74,9 @@ var name_prompt: Control
 var language_button: TextureButton
 var _language_button_hovered := false
 var _language_button_tween: Tween
-var game_exit_button: Button
+var game_exit_button: TextureButton
+var _game_exit_button_hovered := false
+var _game_exit_button_tween: Tween
 var dialogue_bg_color := Color(0.065, 0.065, 0.085, 0.92)
 var dialogue_border_color := Color("55556a")
 
@@ -301,6 +303,7 @@ func build(font: Font) -> void:
 	title_label.modulate.a = 0.0
 
 	_build_dialogue()
+	_build_game_exit_button()
 	_build_self_talk_bubble()
 	_build_name_prompt()
 	set_room_backdrop("room1")
@@ -519,6 +522,60 @@ func _on_language_button_mouse_entered() -> void:
 func _on_language_button_mouse_exited() -> void:
 	_language_button_hovered = false
 	_animate_language_button(1.0, Color.WHITE)
+
+
+func _build_game_exit_button() -> void:
+	var return_icon := load("res://assets/ui/RETERN.png") as Texture2D
+	game_exit_button = TextureButton.new()
+	game_exit_button.texture_normal = return_icon
+	game_exit_button.texture_hover = return_icon
+	game_exit_button.texture_pressed = return_icon
+	game_exit_button.texture_disabled = return_icon
+	game_exit_button.ignore_texture_size = true
+	game_exit_button.stretch_mode = TextureButton.STRETCH_SCALE
+	game_exit_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	game_exit_button.focus_mode = Control.FOCUS_NONE
+	game_exit_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	game_exit_button.modulate = Color(1.0, 1.0, 1.0, 0.7)
+	game_exit_button.size = return_icon.get_size() * 0.6
+	game_exit_button.position = Vector2(1096.0 - game_exit_button.size.x, dlg_panel.position.y + dlg_panel.size.y - game_exit_button.size.y)
+	# Pin the visual right and bottom edges to the room and dialogue boundaries,
+	# including while the hover/press scale animation runs.
+	game_exit_button.pivot_offset = game_exit_button.size
+	game_exit_button.pressed.connect(func() -> void: return_to_name_requested.emit())
+	game_exit_button.button_down.connect(_on_game_exit_button_down)
+	game_exit_button.button_up.connect(_on_game_exit_button_up)
+	game_exit_button.mouse_entered.connect(_on_game_exit_button_mouse_entered)
+	game_exit_button.mouse_exited.connect(_on_game_exit_button_mouse_exited)
+	side_panel_root.add_child(game_exit_button)
+	game_exit_button.disabled = true
+
+
+func _animate_game_exit_button(scale_factor: float, tint: Color) -> void:
+	if _game_exit_button_tween != null and _game_exit_button_tween.is_running():
+		_game_exit_button_tween.kill()
+	_game_exit_button_tween = create_tween()
+	_game_exit_button_tween.set_parallel(true)
+	_game_exit_button_tween.tween_property(game_exit_button, "scale", Vector2.ONE * scale_factor, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_game_exit_button_tween.tween_property(game_exit_button, "modulate", tint, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _on_game_exit_button_down() -> void:
+	_animate_game_exit_button(0.9, Color(0.76, 0.76, 0.76, 0.7))
+
+
+func _on_game_exit_button_up() -> void:
+	_animate_game_exit_button(1.05 if _game_exit_button_hovered else 1.0, Color(1.0, 1.0, 1.0, 0.7))
+
+
+func _on_game_exit_button_mouse_entered() -> void:
+	_game_exit_button_hovered = true
+	_animate_game_exit_button(1.05, Color(1.0, 1.0, 1.0, 0.7))
+
+
+func _on_game_exit_button_mouse_exited() -> void:
+	_game_exit_button_hovered = false
+	_animate_game_exit_button(1.0, Color(1.0, 1.0, 1.0, 0.7))
 
 
 func ask_player_name() -> String:
@@ -1016,6 +1073,25 @@ func cancel_current_dialogue() -> void:
 	_line_typing_active = false
 	text_finished.emit()
 	advanced.emit()
+
+
+func reset_dialogue_history() -> void:
+	cancel_current_dialogue()
+	dlg_text.clear()
+	dlg_panel.visible = false
+	dlg_panel.modulate.a = 1.0
+	_shown = 0.0
+	_line_typing_active = false
+	_paragraph_break_pending = false
+	_waiting_for_continue = false
+	_auto_gap_waiting = false
+	_last_dialogue_room_id = ""
+	_last_dialogue_speaker = ""
+	_active_dialogue_room_id = ""
+	_follow_dialogue_tail = true
+	_hide_continue_prompt()
+	if dlg_scrollbar != null:
+		dlg_scrollbar.value = 0.0
 
 
 ## 鼠标或按键只会在段落空行处继续；逐字播放期间不会跳过。

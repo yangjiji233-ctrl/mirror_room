@@ -22,6 +22,8 @@ var font: Font
 var busy := false          # 正在播剧情 / 转场时为 true，玩家不能操作
 var finishing := false
 var ending := false
+var return_to_menu_active := false
+var game_flow_serial := 0
 var shift_unlocked := false
 var fragments: Array = []
 var push_fail_count := 0
@@ -260,16 +262,25 @@ func _process(_delta: float) -> void:
 #  流程
 # ------------------------------------------------------------
 func _start_game() -> void:
+	var flow_serial := game_flow_serial
 	busy = true
 	ui.set_game_exit_enabled(false)
 	ui.set_fade(1.0)
 	ui.set_fragments(fragments)
 	await ui.play_startup_splash()
+	if flow_serial != game_flow_serial:
+		return
 	ui.set_fade(0.0)
 	player_name = await ui.ask_player_name()
+	if flow_serial != game_flow_serial:
+		return
 	_show_name_scene_background()
 	ui.set_fade(0.0)
+	ui.set_game_hud_visible(true)
+	ui.set_game_exit_enabled(true)
 	await play_event("intro")
+	if flow_serial != game_flow_serial:
+		return
 	await _enter_room("room1")
 
 
@@ -289,14 +300,22 @@ func _show_name_scene_background() -> void:
 
 
 func _return_to_name() -> void:
-	if busy or finishing or ending or room == null:
+	if return_to_menu_active or ending:
 		return
+	return_to_menu_active = true
+	game_flow_serial += 1
+	var flow_serial := game_flow_serial
 	busy = true
+	finishing = true
 	ui.set_game_exit_enabled(false)
-	ui.hide_dialogue()
-	room.input_enabled = false
-	room.queue_free()
-	room = null
+	ui.reset_dialogue_history()
+	if room != null:
+		room.input_enabled = false
+		room.queue_free()
+		room = null
+	if name_scene_room != null:
+		name_scene_room.queue_free()
+		name_scene_room = null
 	stop_song()
 	_stop_ambience()
 	shown_key_hints.clear()
@@ -304,7 +323,6 @@ func _return_to_name() -> void:
 	fragments.clear()
 	push_fail_count = 0
 	shift_hint_touched_furniture.clear()
-	finishing = false
 	ending = false
 	ui.set_fragments(fragments)
 	ui.set_room_title("")
@@ -313,9 +331,18 @@ func _return_to_name() -> void:
 	ui.set_room_backdrop("room1")
 	ui.set_fade(0.0)
 	player_name = await ui.ask_player_name()
+	if flow_serial != game_flow_serial:
+		return
 	_show_name_scene_background()
 	ui.set_fade(0.0)
+	ui.set_game_hud_visible(true)
+	finishing = false
+	busy = true
+	return_to_menu_active = false
+	ui.set_game_exit_enabled(true)
 	await play_event("intro")
+	if flow_serial != game_flow_serial:
+		return
 	await _enter_room("room1")
 
 
@@ -324,6 +351,7 @@ func _quit_game() -> void:
 
 
 func _enter_room(id: String, blink_started_ms: int = -1, reversed_eye_transition: bool = false) -> void:
+	var flow_serial := game_flow_serial
 	var blink_transition := blink_started_ms >= 0
 	var covered_transition := blink_transition or reversed_eye_transition
 	busy = true
@@ -384,7 +412,11 @@ func _enter_room(id: String, blink_started_ms: int = -1, reversed_eye_transition
 	else:
 		await ui.fade_to(0.0, 1.2)
 		await ui.set_blur(0.0, 1.2)
+	if flow_serial != game_flow_serial:
+		return
 	await play_event(_ev("wake"))
+	if flow_serial != game_flow_serial:
+		return
 	_release()
 
 
@@ -412,7 +444,8 @@ func play_event(id: String) -> void:
 		push_warning("story.gd 里找不到事件：" + id)
 		return
 	busy = true
-	ui.set_game_exit_enabled(false)
+	ui.set_game_exit_enabled(not finishing and not ending)
+	var flow_serial := game_flow_serial
 	if room != null:
 		room.input_enabled = not finishing and not ending
 	var auto_gap_pending := false
@@ -430,6 +463,9 @@ func play_event(id: String) -> void:
 		s = s.replace("{player}", player_name)
 		if s.begins_with("@"):
 			var command_added_text: bool = await _run_command(s.substr(1).strip_edges(), auto_gap_pending)
+			if flow_serial != game_flow_serial:
+				ui.hide_dialogue()
+				return
 			if command_added_text:
 				auto_gap_pending = true
 			if finishing:
@@ -443,6 +479,9 @@ func play_event(id: String) -> void:
 				who = s.substr(0, bar)
 				text = s.substr(bar + 1)
 			await _show_story_line(who, text, auto_gap_pending)
+			if flow_serial != game_flow_serial:
+				ui.hide_dialogue()
+				return
 			auto_gap_pending = true
 			if finishing:
 				ui.hide_dialogue()
